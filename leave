@@ -1,0 +1,76 @@
+-- LocalScript in StarterPlayerScripts or StarterGui
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local rootPart = character:WaitForChild("HumanoidRootPart")
+local camera = workspace.CurrentCamera
+
+-- Create ScreenGui
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "FreezeGUI"
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+-- Create Leave button
+local leaveButton = Instance.new("TextButton")
+leaveButton.Size = UDim2.new(0, 200, 0, 50)
+leaveButton.Position = UDim2.new(0.5, -100, 0.5, -25)
+leaveButton.Text = "Leave"
+leaveButton.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+leaveButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+leaveButton.Font = Enum.Font.SourceSansBold
+leaveButton.TextScaled = true
+leaveButton.Parent = screenGui
+
+-- Function to freeze player
+local function freezePlayer()
+    -- 1. Freeze movement
+    humanoid.WalkSpeed = 0
+    humanoid.JumpPower = 0
+    humanoid.AutoRotate = false
+    rootPart.Anchored = true
+
+    -- 2. Lock camera
+    camera.CameraType = Enum.CameraType.Scriptable
+    local lockedCFrame = camera.CFrame
+    RunService:BindToRenderStep("LockCamera", Enum.RenderPriority.Camera.Value + 1, function()
+        camera.CFrame = lockedCFrame
+    end)
+
+    -- 3. Blur screen
+    local blur = Instance.new("BlurEffect")
+    blur.Size = 30
+    blur.Parent = game:GetService("Lighting")
+
+    -- 4. Block GUI interaction
+    local blockGui = Instance.new("Frame")
+    blockGui.Size = UDim2.new(1,0,1,0)
+    blockGui.BackgroundTransparency = 1
+    blockGui.Parent = screenGui
+    blockGui.ZIndex = 10
+    blockGui.Active = true
+    blockGui.Selectable = true
+
+    -- 5. Freeze other players locally
+    RunService:BindToRenderStep("FreezeObjects", Enum.RenderPriority.Character.Value, function()
+        for _, otherPlayer in pairs(Players:GetPlayers()) do
+            if otherPlayer ~= player and otherPlayer.Character and otherPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                otherPlayer.Character.HumanoidRootPart.Anchored = true
+            end
+        end
+
+        for _, obj in pairs(workspace:GetDescendants()) do
+            if obj:IsA("BasePart") and not obj.Anchored then
+                obj.Velocity = Vector3.new(0,0,0)
+                obj.RotVelocity = Vector3.new(0,0,0)
+            end
+        end
+    end)
+
+    -- Hide leave button
+    leaveButton.Visible = false
+end
+
+leaveButton.MouseButton1Click:Connect(freezePlayer)
